@@ -1,0 +1,70 @@
+# Fails a pull request that is not linked to an issue.
+# Put this file in a central repo (for example CIROH-UA/.github at .github/workflows/require-linked-issue.yml)
+# and require it from an organization or enterprise ruleset ("Require workflows to pass before merging").
+
+name: Require linked issue
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  linked-issue:
+    name: Linked issue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that the pull request is linked to an issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+
+            // 1. Issues linked with a closing keyword ("Closes #123") or under Development in the sidebar.
+            const result = await github.graphql(
+              `query($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    closingIssuesReferences(first: 10) {
+                      nodes { number repository { nameWithOwner } }
+                    }
+                  }
+                }
+              }`,
+              { owner, repo, number: pr.number }
+            );
+            const linked = result.repository.pullRequest.closingIssuesReferences.nodes;
+            if (linked.length > 0) {
+              core.info(`Linked issue(s): ${linked.map(i => `${i.repository.nameWithOwner}#${i.number}`).join(', ')}`);
+              return;
+            }
+
+            // 2. Fallback: an issue mentioned in the description (#123, owner/repo#123 or an issue URL).
+            //    Needed for PRs into non-default branches (e.g. staging), where closing keywords don't create a link.
+            const body = pr.body || '';
+            const pattern = /(?:https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/issues\/|(?:([\w.-]+)\/([\w.-]+))?#)(\d+)/g;
+            for (const m of body.matchAll(pattern)) {
+              const ref = { owner: m[1] || m[3] || owner, repo: m[2] || m[4] || repo, number: Number(m[5]) };
+              try {
+                const { data } = await github.rest.issues.get({
+                  owner: ref.owner, repo: ref.repo, issue_number: ref.number,
+                });
+                if (!data.pull_request) {
+                  core.info(`Found issue ${ref.owner}/${ref.repo}#${ref.number} in the description.`);
+                  return;
+                }
+              } catch (e) {
+                // Not found or not readable with this token: keep looking.
+              }
+            }
+
+            core.setFailed(
+              'This pull request is not linked to an issue. ' +
+              'Add "Closes #123" (or "Refs #123") to the description, or link an issue under ' +
+              'Development in the sidebar and then re-run this check.'
+            );
