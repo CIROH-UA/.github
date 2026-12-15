@@ -17,7 +17,7 @@ Advancing hydrology through open-source tools, community collaboration, and cutt
 ## 🏆 Community NextGen Ecosystem
 Containerized solutions for running the NextGen Water Resources Modeling Framework locally
 
-### 🧊 NextGen in a Box
+### 🧊 NextGen In A Box (NGIAB)
 The NextGen Framework, run in any environment with as little as an hour of setup
 - **[NGIAB-CloudInfra](https://github.com/CIROH-UA/NGIAB-CloudInfra)** - Docker distribution for wide compatibility
 - **[NGIAB-HPCInfra](https://github.com/CIROH-UA/NGIAB-HPCInfra)** - Singularity distribution for HPC-optimized modeling
